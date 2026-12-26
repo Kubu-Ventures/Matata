@@ -17,19 +17,13 @@ import type {
   ExportFormat,
   ExportJobResponse,
   ExportJobStatusResponse,
-  Role,
   AdminAccount,
   FieldReporterSummaryItem,
   HealthFacility,
 } from './types';
-import { clearAuth, getRefreshToken, getRole, saveAuth } from './auth';
+import { getRefreshToken, getRole, getToken, markSignInEnded, roleFromToken, saveAuth } from './auth';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://157.173.121.74:8000/api/v1';
-
-function getToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem('matata_token');
-}
 
 function getLocale(): string {
   if (typeof window === 'undefined') return 'en';
@@ -53,43 +47,79 @@ function rawFetch(path: string, options: RequestInit = {}): Promise<globalThis.R
 }
 
 /**
- * Recover from an expired/invalid session: try a refresh-token rotation
- * first (real logins), then fall back to minting a fresh anonymous session
- * (reporters never had a refresh token to begin with). Returns true if a new
- * token was obtained and the caller should retry its request once.
+ * One recovery at a time. Refresh tokens are single-use, so if two requests
+ * hit a 401 together and both tried to refresh, the second would be refused
+ * and the person would be signed out. Requests in this tab share one promise;
+ * other tabs wait on a Web Lock where the browser has it.
  */
-async function recoverSession(): Promise<boolean> {
-  const refresh = getRefreshToken();
+const RECOVERY_TIMEOUT_MS = 30_000;
+let recovering: Promise<boolean> | null = null;
 
+function recoverSession(rejectedToken: string | null): Promise<boolean> {
+  recovering ??= withSessionLock(() => doRecoverSession(rejectedToken)).finally(() => {
+    recovering = null;
+  });
+  return recovering;
+}
+
+/** Everything waits on recovery, so a stalled connection must not hang it. */
+function recoveryTimeout(): AbortSignal | undefined {
+  return AbortSignal.timeout?.(RECOVERY_TIMEOUT_MS);
+}
+
+async function withSessionLock(run: () => Promise<boolean>): Promise<boolean> {
+  if (typeof navigator === 'undefined' || !navigator.locks) return run();
+  return await navigator.locks.request('matata_session', run);
+}
+
+/**
+ * Recover from an expired session. A signed-in person gets a refresh-token
+ * rotation; an anonymous reporter gets a new anonymous session. Returns true
+ * if there is a new token and the caller should retry its request once.
+ *
+ * Only the server refusing the refresh token (401) ends a sign-in. A dropped
+ * connection or a server error keeps it, so the next request can try again.
+ */
+async function doRecoverSession(rejectedToken: string | null): Promise<boolean> {
+  // Another request or tab already replaced the token while we waited.
+  if (getToken() && getToken() !== rejectedToken) return true;
+
+  const refresh = getRefreshToken();
   if (refresh) {
+    let res: globalThis.Response;
     try {
-      const res = await rawFetch('/auth/refresh', {
+      res = await rawFetch('/auth/refresh', {
         method: 'POST',
         body: JSON.stringify({ refresh_token: refresh }),
+        signal: recoveryTimeout(),
       });
       if (res.ok) {
         const data = (await res.json()) as { token: string; refresh_token: string };
-        saveAuth(data.token, (getRole() ?? 'reporter') as Role, data.refresh_token);
+        // Signed out (or in as someone else) meanwhile: don't bring this session back.
+        if (getRefreshToken() !== refresh) return Boolean(getToken());
+        const role = roleFromToken(data.token) ?? getRole() ?? 'reporter';
+        saveAuth(data.token, role, data.refresh_token);
         return true;
       }
     } catch {
-      // fall through to anonymous recovery
+      return false;
     }
+    if (getRefreshToken() !== refresh) return Boolean(getToken());
+    if (res.status !== 401) return false;
   }
 
+  // Anonymous, or the sign-in is really over. Carry on anonymously so a
+  // report can still be sent, and let the app say the sign-in ended.
   try {
-    const res = await rawFetch('/auth/anonymous', { method: 'POST' });
-    if (res.ok) {
-      const data = (await res.json()) as { session_token: string };
-      saveAuth(data.session_token, 'anonymous_reporter');
-      return true;
-    }
+    const res = await rawFetch('/auth/anonymous', { method: 'POST', signal: recoveryTimeout() });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { session_token: string };
+    saveAuth(data.session_token, 'anonymous_reporter');
+    if (refresh) markSignInEnded();
+    return true;
   } catch {
-    // no-op, recovery failed, caller will surface the original 401
+    return false;
   }
-
-  clearAuth();
-  return false;
 }
 
 /**
@@ -98,11 +128,12 @@ async function recoverSession(): Promise<boolean> {
  * Auth endpoints themselves are excluded to avoid recursion.
  */
 export async function fetchWithAuthRetry(path: string, options: RequestInit = {}): Promise<globalThis.Response> {
+  const token = getToken();
   let res = await rawFetch(path, options);
 
   const isAuthEndpoint = path.startsWith('/auth/');
   if (res.status === 401 && !isAuthEndpoint) {
-    const recovered = await recoverSession();
+    const recovered = await recoverSession(token);
     if (recovered) {
       res = await rawFetch(path, options);
     }

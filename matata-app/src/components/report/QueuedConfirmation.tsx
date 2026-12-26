@@ -1,10 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { t } from '@/lib/i18n';
-import { getRole } from '@/lib/auth';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function QueuedConfirmation({
   refId,
@@ -19,11 +18,7 @@ export default function QueuedConfirmation({
   onSubmitAnother?: () => void;
 }) {
   const { locale } = useLanguage();
-  const [isReporter, setIsReporter] = useState(false);
-
-  useEffect(() => {
-    setIsReporter(getRole() === 'reporter');
-  }, []);
+  const { ready, isSignedIn } = useAuth();
 
   return (
     <div className="min-h-screen bg-white flex flex-col items-center justify-center px-4 py-16">
@@ -50,13 +45,7 @@ export default function QueuedConfirmation({
           </div>
         )}
 
-        <div className="bg-[#FBC412]/10 border border-[#FBC412]/30 rounded-lg p-3">
-          <p className="text-xs text-[#55606E]">
-            {t(locale, 'offline.token_warning')}
-          </p>
-        </div>
-
-        {!isReporter && (
+        {ready && !isSignedIn && (
           <p className="text-xs text-[#55606E]">
             {t(locale, 'offline.signin_nudge')}{' '}
             <Link href="/login" className="text-[#006EB5] hover:underline">

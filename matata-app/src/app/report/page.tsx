@@ -16,11 +16,9 @@ import {
 } from '@/lib/offlineData';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { t } from '@/lib/i18n';
-import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
-import { AccountMenu } from '@/components/layout/AccountMenu';
+import { ReporterHeader } from '@/components/layout/ReporterHeader';
 import QueuedConfirmation from '@/components/report/QueuedConfirmation';
 import type { BuildingCandidate, CrisisType, InfrastructureType, DamageSeverity, ElectricityStatus, HealthFacility, MedicalHelpNeeded } from '@/lib/types';
-import { MatataIcon } from '@/components/layout/MatataIcon';
 
 // Leaflet touches `window` at import time; load the map in the browser only.
 const BuildingPickerMap = dynamic(() => import('@/components/report/BuildingPickerMap'), {
@@ -31,6 +29,8 @@ const BuildingPickerMap = dynamic(() => import('@/components/report/BuildingPick
 /** `building_choice` sentinels: "not sure", and "my building isn't on the map". */
 const BUILDING_NONE = 'none';
 const BUILDING_MISSING = 'missing';
+
+const CRISIS_TYPES: CrisisType[] = ['flood', 'fire', 'earthquake', 'conflict', 'wildfire', 'other'];
 
 type FormData = {
   lat: number | null;
@@ -307,6 +307,16 @@ export default function ReportPage() {
   useEffect(() => {
     if (!getToken()) {
       authApi.anonymous().then(d => saveAuth(d.session_token, 'anonymous_reporter')).catch(() => {});
+    }
+  }, []);
+
+  // The home page links here as /report?type=fire; start with that picked.
+  useEffect(() => {
+    const type = new URLSearchParams(window.location.search).get('type');
+    if (type && CRISIS_TYPES.includes(type as CrisisType)) {
+      // The URL can only be read once the page has mounted.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setForm(prev => ({ ...prev, crisis_type: type as CrisisType }));
     }
   }, []);
 
@@ -615,22 +625,7 @@ export default function ReportPage() {
 
   return (
     <div className="min-h-screen bg-white flex flex-col">
-      {/* Top bar */}
-      <div className="border-b border-[#EDEFF0] bg-white">
-        <div className="max-w-xl mx-auto px-4 h-14 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <MatataIcon className="h-8 w-auto" />
-            <span className="font-semibold text-[#232E3D]">Matata</span>
-          </Link>
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-[#55606E]">
-              {t(locale, 'report.step_of', { current: step + 1, total: STEPS.length })}
-            </span>
-            <AccountMenu />
-            <LanguageSwitcher />
-          </div>
-        </div>
-      </div>
+      <ReporterHeader />
 
       {/* Progress bar */}
       <div className="h-1 bg-[#EDEFF0]">
@@ -641,9 +636,12 @@ export default function ReportPage() {
       </div>
 
       <div className="flex-1 max-w-xl mx-auto w-full px-4 py-8">
-        <p className="text-xs font-semibold text-[#006EB5] uppercase tracking-widest mb-2">
-          {STEPS[step]}
-        </p>
+        <div className="flex items-baseline justify-between gap-3 mb-2">
+          <p className="text-xs font-semibold text-[#006EB5] uppercase tracking-widest">{STEPS[step]}</p>
+          <p className="text-xs text-[#55606E] whitespace-nowrap">
+            {t(locale, 'report.step_of', { current: step + 1, total: STEPS.length })}
+          </p>
+        </div>
 
         {/* STEP 0: Location */}
         {step === 0 && (
@@ -770,7 +768,7 @@ export default function ReportPage() {
             <div>
               <p className="text-sm font-medium text-[#232E3D] mb-3">{t(locale, 'report.crisis_type_label')}</p>
               <div className="grid grid-cols-2 gap-3">
-                {(['flood', 'fire', 'earthquake', 'conflict', 'wildfire', 'other'] as CrisisType[]).map(type => (
+                {CRISIS_TYPES.map(type => (
                   <button
                     key={type}
                     type="button"
@@ -857,7 +855,7 @@ export default function ReportPage() {
                 value={form.electricity_status}
                 onChange={e => setField('electricity_status', e.target.value as ElectricityStatus)}
               >
-                <option value="">Select...</option>
+                <option value="">{t(locale, 'report.select')}</option>
                 {(['functional', 'non_functional', 'unknown'] as ElectricityStatus[]).map(s => (
                   <option key={s} value={s}>{t(locale, `electricity.${s}` as Parameters<typeof t>[1])}</option>
                 ))}

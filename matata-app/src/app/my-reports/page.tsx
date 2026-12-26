@@ -3,52 +3,26 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { reportsApi } from '@/lib/api';
-import { getRole, getToken } from '@/lib/auth';
+import { getToken } from '@/lib/auth';
+import { signOut } from '@/lib/signOut';
+import { crisisLabel, infraLabel, severityLabel, statusLabel } from '@/lib/reportLabels';
 import { formatDate, statusColors, severityColors } from '@/lib/utils';
-import { AccountMenu } from '@/components/layout/AccountMenu';
-import type { Report, PaginatedOwnReports, Role } from '@/lib/types';
-import { MatataIcon } from '@/components/layout/MatataIcon';
+import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
+import { ReporterHeader } from '@/components/layout/ReporterHeader';
+import type { Report, PaginatedOwnReports } from '@/lib/types';
+import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { t, type Locale, type TranslationKey } from '@/lib/i18n';
+import { t } from '@/lib/i18n';
 
 const LIMIT = 20;
-
-// Report values come from the API in English; show them in the reader's language.
-const STATUS_KEYS: Record<string, TranslationKey> = {
-  pending: 'status.received',
-  verified: 'status.verified',
-  rejected: 'status.rejected',
-  duplicate: 'status.duplicate',
-  pending_merge_review: 'status.pending_merge_review',
-};
-const SEVERITY_KEYS: Record<string, TranslationKey> = {
-  minimal: 'report.severity_minimal_label',
-  partial: 'report.severity_partial_label',
-  destroyed: 'report.severity_destroyed_label',
-};
-
-function label(locale: Locale, key: string, map: Record<string, TranslationKey>): string {
-  return map[key] ? t(locale, map[key]) : key.replace(/_/g, ' ');
-}
-
-/** Crisis and infrastructure types use `crisis.*` / `infra.*` keys named after the API value. */
-function typeLabel(locale: Locale, prefix: 'crisis' | 'infra', value: string): string {
-  const key = `${prefix}.${value}`;
-  const text = t(locale, key as TranslationKey);
-  return text === key ? value.replace(/_/g, ' ') : text;
-}
 
 export default function MyReportsPage() {
   const [data, setData] = useState<PaginatedOwnReports | null>(null);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [role, setRole] = useState<Role | null>(null);
+  const { ready, isSignedIn } = useAuth();
   const { locale } = useLanguage();
-
-  useEffect(() => {
-    setRole(getRole());
-  }, []);
 
   useEffect(() => {
     if (!getToken()) {
@@ -65,30 +39,29 @@ export default function MyReportsPage() {
   }, [page]);
 
   const totalPages = data ? Math.ceil(data.total / LIMIT) : 0;
-  const isAnonymous = role === 'anonymous_reporter' || role === null;
 
   return (
     <div className="min-h-screen bg-white flex flex-col">
-      <div className="border-b border-[#EDEFF0]">
-        <div className="max-w-xl mx-auto px-4 h-14 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <MatataIcon className="h-8 w-auto" />
-            <span className="font-semibold text-[#232E3D]">Matata</span>
-          </Link>
-          <AccountMenu />
-        </div>
-      </div>
+      <ReporterHeader />
 
-      <div className="max-w-xl mx-auto w-full px-4 py-8 space-y-6">
+      <div className="max-w-xl mx-auto w-full px-4 pt-2 pb-8 space-y-6">
+        <Breadcrumbs current={t(locale, 'nav.my_reports')} />
         <div>
           <h1 className="text-2xl font-bold text-[#232E3D] mb-1">{t(locale, 'nav.my_reports')}</h1>
           <p className="text-sm text-[#55606E]">{t(locale, 'myreports.subtitle')}</p>
         </div>
 
-        {isAnonymous && (
+        <Link
+          href="/report"
+          className="flex items-center justify-center px-4 py-3 bg-[#006EB5] text-white text-sm font-semibold rounded hover:bg-[#005a94] transition-colors"
+        >
+          {t(locale, 'myreports.submit')}
+        </Link>
+
+        {ready && !isSignedIn && (
           <div className="bg-[#FBC412]/10 border border-[#FBC412]/30 rounded-lg p-4 text-sm text-[#232E3D]">
             {t(locale, 'myreports.anon_notice')}{' '}
-            <Link href="/login" className="text-[#006EB5] hover:underline font-medium">
+            <Link href="/login?next=/my-reports" className="text-[#006EB5] hover:underline font-medium">
               {t(locale, 'myreports.anon_link')}
             </Link>{' '}
             {t(locale, 'myreports.anon_after')}
@@ -102,17 +75,7 @@ export default function MyReportsPage() {
         ) : loadFailed ? (
           <p className="text-sm text-[#EE402D]">{t(locale, 'myreports.load_error')}</p>
         ) : !data?.items.length ? (
-          <div className="text-center py-12">
-            <p className="text-sm text-[#55606E] mb-4">
-              {t(locale, 'myreports.empty')}
-            </p>
-            <Link
-              href="/report"
-              className="inline-flex items-center justify-center px-4 py-2.5 bg-[#006EB5] text-white text-sm font-medium rounded hover:bg-[#005a94] transition-colors"
-            >
-              {t(locale, 'myreports.submit')}
-            </Link>
-          </div>
+          <p className="text-center py-12 text-sm text-[#55606E]">{t(locale, 'myreports.empty')}</p>
         ) : (
           <>
             <div className="space-y-3">
@@ -135,18 +98,18 @@ export default function MyReportsPage() {
                       <span
                         className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${statusColors[report.status]}`}
                       >
-                        {label(locale, report.status, STATUS_KEYS)}
+                        {statusLabel(locale, report.status)}
                       </span>
                     </div>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-[#232E3D] capitalize">
-                      {typeLabel(locale, 'crisis', report.crisis_type)} · {typeLabel(locale, 'infra', report.infrastructure_type)}
+                      {crisisLabel(locale, report.crisis_type)} · {infraLabel(locale, report.infrastructure_type)}
                     </span>
                     <span
                       className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium capitalize ${severityColors[report.damage_severity]}`}
                     >
-                      {label(locale, report.damage_severity, SEVERITY_KEYS)}
+                      {severityLabel(locale, report.damage_severity)}
                     </span>
                   </div>
                   <p className="text-xs text-[#55606E] mt-2">{formatDate(report.created_at)}</p>
@@ -178,6 +141,18 @@ export default function MyReportsPage() {
               </div>
             )}
           </>
+        )}
+
+        {isSignedIn && (
+          <div className="border-t border-[#EDEFF0] pt-2">
+            <button
+              type="button"
+              onClick={signOut}
+              className="min-h-11 text-sm font-medium text-[#55606E] hover:text-[#232E3D] transition-colors"
+            >
+              {t(locale, 'nav.sign_out')}
+            </button>
+          </div>
         )}
       </div>
     </div>

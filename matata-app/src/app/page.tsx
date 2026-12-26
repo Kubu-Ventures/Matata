@@ -7,11 +7,16 @@ import { t } from '@/lib/i18n';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 import type { CrisisType } from '@/lib/types';
 import { MatataIcon } from '@/components/layout/MatataIcon';
+import { useAccountLink } from '@/components/layout/AccountMenu';
 
 const CRISIS_TYPES: CrisisType[] = ['flood', 'fire', 'earthquake', 'wildfire', 'conflict', 'other'];
 
 export default function Page() {
   const { locale } = useLanguage();
+  // Installed phones open here, so a signed-in reporter must not be told to
+  // sign in again. Hidden until the session has been read, to avoid a flash.
+  const account = useAccountLink();
+  const accountStyle = account.ready ? undefined : ({ visibility: 'hidden' } as const);
 
   return (
     <main id="top" className="site-shell">
@@ -22,7 +27,7 @@ export default function Page() {
         <nav className="site-nav" aria-label="Primary navigation">
           <a href="#how-it-works">{t(locale, 'nav.about')}</a>
           <a href="#resources">{t(locale, 'nav.resources')}</a>
-          <Link href="/login">{t(locale, 'nav.sign_in')}</Link>
+          <Link href={account.href} style={accountStyle}>{account.label}</Link>
         </nav>
         <LanguageSwitcher />
         <Link href="/report" className="header-action">
@@ -39,8 +44,8 @@ export default function Page() {
             <Link href="/report" className="primary-action">
               {t(locale, 'landing.cta_primary')} <ArrowRight size={18} />
             </Link>
-            <Link href="/login" className="text-action">
-              {t(locale, 'landing.cta_secondary')}
+            <Link href={account.href} className="text-action" style={accountStyle}>
+              {account.isSignedIn ? account.label : t(locale, 'landing.cta_secondary')}
             </Link>
           </div>
           <p className="notice">{t(locale, 'landing.emergency_notice')}</p>
@@ -106,7 +111,7 @@ export default function Page() {
         <div>
           <p className="footer-label">{t(locale, 'nav.report_now')}</p>
           <Link href="/report">{t(locale, 'nav.report_now')}</Link>
-          <Link href="/login">{t(locale, 'nav.sign_in')}</Link>
+          <Link href={account.href} style={accountStyle}>{account.label}</Link>
           <Link href="/analyst/login" style={{ color: '#7c93ab', fontSize: '.8rem' }}>
             {t(locale, 'nav.analyst_login')}
           </Link>

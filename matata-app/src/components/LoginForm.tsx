@@ -10,6 +10,32 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 
+// Phones often reload the app while the person is in their email app fetching
+// the code. Keep the address for this visit so they don't have to retype it.
+const EMAIL_KEY = 'matata_login_email';
+
+function rememberEmail(email: string | null) {
+  try {
+    if (email) sessionStorage.setItem(EMAIL_KEY, email);
+    else sessionStorage.removeItem(EMAIL_KEY);
+  } catch {
+    /* storage unavailable — they retype it */
+  }
+}
+
+function rememberedEmail(): string {
+  try {
+    return sessionStorage.getItem(EMAIL_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** Back to My reports if that's where they came from, otherwise the form. */
+function reporterDestination(): string {
+  return new URLSearchParams(window.location.search).get('next') === '/my-reports' ? '/my-reports' : '/report';
+}
+
 type Variant = 'reporter' | 'analyst';
 
 /**
@@ -33,7 +59,7 @@ export function LoginForm({
   const analyst = variant === 'analyst';
 
   const [step, setStep] = useState<'email' | 'code'>('email');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(rememberedEmail);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [finishing, setFinishing] = useState(false);
@@ -83,7 +109,8 @@ export function LoginForm({
           setFinishing(false);
           return;
         }
-        router.push(isElevated ? '/analyst/dashboard' : '/report');
+        rememberEmail(null);
+        router.push(isElevated ? '/analyst/dashboard' : reporterDestination());
       } catch (err: unknown) {
         const apiErr = err as { status?: number; message?: string };
         setError(
@@ -106,6 +133,7 @@ export function LoginForm({
     try {
       if (authenticated) await logout();
       await sendCode({ email });
+      rememberEmail(email);
       goToStep('code');
     } catch (err: unknown) {
       setError(privyErrorMessage(err, t));

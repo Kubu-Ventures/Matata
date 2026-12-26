@@ -116,7 +116,12 @@ Bootstrap the first admin with the backend CLI:
 `clearAuth()` removes `matata_token`, `matata_refresh`, `matata_role`.
 `clearPrivySession()` removes the `privy:*` localStorage keys so the next
 login starts from the email step rather than a remembered Privy session. The
-`AccountMenu` component calls both.
+`signOut()` helper (`src/lib/signOut.ts`) calls both; the button is on
+`/my-reports`.
+
+If the server ends a sign-in instead (the refresh token is refused),
+`matata_signin_ended` is set and `ReporterHeader` asks the person to sign in
+again. `useAuth()` gives components the live session state.
 
 ## Migrating from the old flow
 

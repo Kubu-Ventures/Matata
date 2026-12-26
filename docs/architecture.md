@@ -80,11 +80,17 @@ flowchart TD
     A["request() got a 401"] --> B{matata_refresh present?}
     B -->|yes| C["authApi.refresh(matata_refresh)<br/>rotate the refresh token"]
     C -->|ok| D["saveAuth(new token, role, new refresh)<br/>retry the original request"]
-    C -->|fails| E["authApi.anonymous()<br/>mint a fresh anonymous session"]
+    C -->|no signal or server error| K["keep the sign-in, throw the 401<br/>the next request tries again"]
+    C -->|401, token refused| E["authApi.anonymous()<br/>mint a fresh anonymous session"]
     B -->|no| E
     E -->|ok| F["saveAuth(session token, anonymous_reporter)<br/>retry the original request"]
     E -->|fails| G["give up, throw the 401"]
 ```
+
+Refresh tokens are single-use, so only one recovery runs at a time: requests
+in a tab share it, and other tabs wait on a Web Lock. A signed-in person is
+only signed out when the backend refuses the refresh token, and
+`ReporterHeader` then tells them.
 
 A signed-in analyst whose refresh token is dead falls through to an
 anonymous session and the retried request 401s again on a protected
