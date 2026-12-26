@@ -8,6 +8,7 @@ import { authApi, gisApi, reportsApi } from '@/lib/api';
 import { saveAuth, getToken } from '@/lib/auth';
 import { addToQueue } from '@/lib/offline';
 import { compressPhoto } from '@/lib/image';
+import { PhotoPreview } from '@/components/PhotoPreview';
 import {
   bearingArrow,
   nearestSavedFacilities,
@@ -406,6 +407,14 @@ export default function ReportPage() {
     } finally {
       setCompressingPhoto(false);
     }
+  }
+
+  function handlePhotoInput(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    // Cleared so the same photo can be picked again after removing it.
+    e.target.value = '';
+    // No file means the picker was cancelled: keep the current photo.
+    if (file) handlePhotoSelected(file);
   }
 
   async function openCamera() {
@@ -996,13 +1005,10 @@ export default function ReportPage() {
               )}
 
               {!compressingPhoto && photo && (
-                <div className="mb-3 flex items-center gap-3 border border-[#EDEFF0] rounded-lg p-3 bg-[#F7F8FA]">
-                  <div className="text-2xl">📷</div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-[#006EB5] truncate">{photo.name}</p>
-                    <p className="text-xs text-[#55606E]">{(photo.size / 1024 / 1024).toFixed(1)} MB</p>
-                  </div>
-                </div>
+                <>
+                  <PhotoPreview file={photo} onRemove={() => setPhoto(null)} />
+                  <p className="text-sm font-medium text-[#232E3D] mb-2">{t(locale, 'photo.change')}</p>
+                </>
               )}
 
               <div className="grid grid-cols-2 gap-3">
@@ -1032,14 +1038,14 @@ export default function ReportPage() {
                 accept="image/*"
                 capture="environment"
                 className="hidden"
-                onChange={e => handlePhotoSelected(e.target.files?.[0] || null)}
+                onChange={handlePhotoInput}
               />
               <input
                 ref={galleryRef}
                 type="file"
                 accept="image/*"
                 className="hidden"
-                onChange={e => handlePhotoSelected(e.target.files?.[0] || null)}
+                onChange={handlePhotoInput}
               />
             </div>
 

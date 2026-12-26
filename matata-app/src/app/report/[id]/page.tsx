@@ -13,6 +13,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { t } from '@/lib/i18n';
 import { compressPhoto } from '@/lib/image';
+import { PhotoPreview } from '@/components/PhotoPreview';
+import { OwnReportPhoto } from '@/components/OwnReportPhoto';
 
 const STATUS_ICONS: Record<string, string> = {
   pending: '⏳',
@@ -89,10 +91,14 @@ function InfoRequestPanel({ report, onUpdated }: { report: Report; onUpdated: (r
               accept="image/*"
               capture="environment"
               className="sr-only"
-              onChange={e => setPhoto(e.target.files?.[0] ?? null)}
+              onChange={e => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) setPhoto(file);
+              }}
             />
           </label>
-          {photo && <p className="text-xs text-[#55606E]">{photo.name}</p>}
+          {photo && <PhotoPreview file={photo} onRemove={() => setPhoto(null)} />}
           {error && <p className="text-sm text-[#EE402D]">{error}</p>}
           <button
             type="button"
@@ -213,6 +219,8 @@ function ReportStatusContent({ id }: { id: string }) {
             ))}
           </div>
         </div>
+
+        <OwnReportPhoto report={report} onUpdated={setReport} />
 
         <div className="flex flex-col gap-3">
           <Link

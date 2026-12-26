@@ -151,6 +151,16 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return res.json();
 }
 
+/** For replies that aren't JSON (photo bytes, 204). Throws like request(). */
+async function fetchOk(path: string, options?: RequestInit): Promise<globalThis.Response> {
+  const res = await fetchWithAuthRetry(path, options);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: res.statusText }));
+    throw { status: res.status, message: err.error || res.statusText };
+  }
+  return res;
+}
+
 export const authApi = {
   anonymous: () => request<{ session_token: string }>('/auth/anonymous', { method: 'POST' }),
   /**
@@ -180,6 +190,12 @@ export const reportsApi = {
   get: (id: string) => request<Report>(`/reports/${id}`),
   uploadPhoto: (id: string, formData: FormData) =>
     request<{ id: string; photo_url: string; status: string }>(`/reports/${id}/photo`, { method: 'PATCH', body: formData }),
+  /** The reporter's own photo; 404 until faces and ID documents are hidden. */
+  getPhotoBlob: async (id: string): Promise<Blob> => (await fetchOk(`/reports/${id}/photo`)).blob(),
+  /** 409 once an analyst has reviewed the report. */
+  removePhoto: async (id: string): Promise<void> => {
+    await fetchOk(`/reports/${id}/photo`, { method: 'DELETE' });
+  },
   /** Answer an analyst's request for more information. 409 if nothing is open. */
   addInfo: (id: string, text: string) =>
     request<Report>(`/reports/${id}/additional-info`, { method: 'POST', body: JSON.stringify({ text }) }),
@@ -218,14 +234,8 @@ export const analystApi = {
    * Fetch the bytes here and hand the caller a Blob to wrap in
    * URL.createObjectURL() instead.
    */
-  getReportPhotoBlob: async (id: string): Promise<Blob> => {
-    const res = await fetchWithAuthRetry(`/analyst/reports/${id}/photo`);
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: res.statusText }));
-      throw { status: res.status, message: err.error || res.statusText };
-    }
-    return res.blob();
-  },
+  getReportPhotoBlob: async (id: string): Promise<Blob> =>
+    (await fetchOk(`/analyst/reports/${id}/photo`)).blob(),
   updateStatus: (id: string, status: string, reason?: string, notes?: string) =>
     request<Report>(`/analyst/reports/${id}/status`, {
       method: 'PATCH',
