@@ -98,6 +98,10 @@ analysts can override any estimate.
 - **Session codes** expire on their own. Sign-in codes expire within minutes.
 - **Exports** created on the dashboard expire after 24 hours.
 
+You can also see the photo on your own report in the app, and remove it
+until an analyst has reviewed the report. Removing it deletes the photo; the
+report stays.
+
 ## 8. Your rights
 
 Under the Kenya Data Protection Act, 2019, you can ask us to:

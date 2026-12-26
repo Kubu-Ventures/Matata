@@ -175,6 +175,10 @@ export default function PrivacyPage() {
               'Exports created on the dashboard expire after 24 hours.',
             ]}
           />
+          <p>
+            You can also see the photo on your own report in the app, and remove it until an analyst has reviewed the
+            report. Removing it deletes the photo; the report stays.
+          </p>
         </Section>
 
         <Section title="8. Your rights">
