@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { isAnalyst } from '@/lib/auth';
 import { MatataIcon } from '@/components/layout/MatataIcon';
 
 const LoginForm = dynamic(
@@ -15,6 +17,11 @@ export default function AnalystLoginPage() {
   const { t } = useLanguage();
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
+  const router = useRouter();
+
+  useEffect(() => {
+    if (isAnalyst()) router.replace('/analyst/dashboard');
+  }, [router]);
 
   return (
     <div className="min-h-screen bg-[#232E3D] flex flex-col items-center justify-center px-4">

@@ -119,6 +119,9 @@ async function syncPendingReports(pending: OfflineReport[]): Promise<number> {
       // expires (60 min) -- easily outlived by an offline stretch -- since
       // there'd be nothing to refresh it and every retry would 401 forever.
       const res = await fetchWithAuthRetry('/reports', { method: 'POST', body: fd });
+      // The session couldn't be renewed just now (e.g. the signal dropped
+      // mid-way). Nothing is wrong with the report; try again next time.
+      if (res.status === 401) continue;
       if (!res.ok) {
         // The server actively rejected this (bad data, moderation, rate
         // limit, ...) rather than the request failing to reach it at all --

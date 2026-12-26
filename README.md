@@ -134,7 +134,7 @@ matata-app/
     components/
       LoginForm.tsx            the email OTP card shared by both login pages
       PrivyClientProvider.tsx  mounts PrivyProvider after hydration; helpers for config + teardown
-      layout/                  Header, Footer, AccountMenu, LanguageSwitcher
+      layout/                  ReporterHeader, Breadcrumbs, AccountMenu, LanguageSwitcher
       pwa/                     InstallPrompt
       ui/                      Button, Input, Select, Badge, OfflineBanner, SyncManager
       HeatmapMap.tsx / HeatmapLayer.tsx   Leaflet heatmap for analysts
